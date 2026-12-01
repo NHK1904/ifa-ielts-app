@@ -22,106 +22,36 @@ import {
 import { evaluateMockTest } from '../services/aiService';
 import { AudioRecorder } from '../services/audioRecorder';
 
-// Additional Part 2 Cue Cards and Part 3 Topics for Full IELTS Simulation
-const PART_2_CUE_CARDS = [
-  {
-    id: "p2-travel",
-    topic: "Travel & Journey",
-    cueTitle: "Describe an unforgettable journey you have been on.",
-    bulletPoints: [
-      "Where you went and who you went with",
-      "What means of transport you used",
-      "What happened during the journey",
-      "And explain why this journey was so memorable to you."
-    ],
-    prepTime: 60,
-    speakTime: 120,
-    sample: "I'd like to share an unforgettable trip to Ha Giang with two of my closest friends last autumn. We rode motorbikes across the winding mountain passes, which was both exhilarating and slightly daunting. What stood out the most was the breathtaking panoramic view of the Ma Pi Leng Pass and the genuine hospitality of the local ethnic communities. It was deeply memorable because it pushed me beyond my comfort zone and helped me appreciate the raw beauty of my homeland.",
-    part3: [
-      {
-        question: "Why do you think travel has become so popular in modern society?",
-        sample: "In my opinion, higher disposable incomes and affordable airfares have made traveling much more accessible. Moreover, modern work life is intensely stressful, so people actively seek trips as a form of escapism to rejuvenate their minds."
-      },
-      {
-        question: "Do you think tourists should try to blend in with local customs when visiting a place?",
-        sample: "Absolutely. Respecting local etiquettes and traditions not only prevents cultural friction but also enriches the travel experience, allowing travelers to develop a deeper appreciation for diverse ways of life."
-      }
-    ]
-  },
-  {
-    id: "p2-technology",
-    topic: "Technology & Daily Life",
-    cueTitle: "Describe a piece of technology you find difficult to live without.",
-    bulletPoints: [
-      "What kind of device or application it is",
-      "How frequently you use it",
-      "What you typically use it for",
-      "And explain why you would find it hard to manage without it."
-    ],
-    prepTime: 60,
-    speakTime: 120,
-    sample: "Without a doubt, the piece of technology I find indispensable is my smartphone. I rely on it from the moment I wake up until bedtime. Professionally, it keeps me connected via emails and instant messaging, while personally, it functions as my GPS navigation, mobile wallet, and multimedia hub. Going without it would essentially disrupt both my work efficiency and my daily organization.",
-    part3: [
-      {
-        question: "How has technology altered the way people communicate with each other?",
-        sample: "Technology has made communication instantaneous across long distances, facilitating continuous connection. However, it can sometimes dilute emotional intimacy since digital texts lack body language and vocal nuances."
-      },
-      {
-        question: "Do you think younger generations rely too heavily on technological gadgets?",
-        sample: "To a certain extent, yes. While gadgets dramatically improve access to knowledge, excessive reliance can erode critical thinking, shorten attention spans, and discourage outdoors physical activities."
-      }
-    ]
-  }
-];
+// Helper to assemble exam items strictly from the imported IFA question bank
+function generateExamItems(questionBank, testMode, selectedTopic = 'All') {
+  const pool = selectedTopic === 'All'
+    ? questionBank
+    : questionBank.filter(q => q.topic === selectedTopic);
 
-// Helper to assemble exam items outside component to ensure pure rendering
-function generateExamItems(questionBank, testMode) {
   if (testMode === 'part1') {
-    const shuffled = [...questionBank].sort(() => 0.5 - Math.random()).slice(0, 4);
+    const count = Math.min(4, pool.length);
+    const shuffled = [...pool].sort(() => 0.5 - Math.random()).slice(0, count);
     return shuffled.map((q, idx) => ({
       ...q,
       part: 1,
       recommendedTime: 35,
-      title: `Part 1: Question ${idx + 1}`
+      title: `IFA Question ${idx + 1} (${q.topic})`
     }));
   }
 
-  // Full Simulation
-  const p1Questions = [...questionBank].sort(() => 0.5 - Math.random()).slice(0, 3).map((q, idx) => ({
+  // Full IFA Set (either all questions in selected topic or all 47 IFA questions)
+  return pool.map((q, idx) => ({
     ...q,
     part: 1,
     recommendedTime: 35,
-    title: `Part 1 - General (Q${idx + 1})`
+    title: `IFA ${q.topic} (Q${idx + 1}/${pool.length})`
   }));
-
-  const cueCard = PART_2_CUE_CARDS[Math.floor(Math.random() * PART_2_CUE_CARDS.length)];
-  const p2Question = {
-    id: cueCard.id,
-    topic: cueCard.topic,
-    question: cueCard.cueTitle,
-    bulletPoints: cueCard.bulletPoints,
-    sample: cueCard.sample,
-    part: 2,
-    recommendedTime: 120,
-    title: `Part 2 - Individual Long Turn (Cue Card)`
-  };
-
-  const p3Questions = cueCard.part3.map((q, idx) => ({
-    id: `p3-${idx + 1}`,
-    topic: cueCard.topic,
-    question: q.question,
-    sample: q.sample,
-    part: 3,
-    recommendedTime: 45,
-    title: `Part 3 - Discussion (Q${idx + 1})`
-  }));
-
-  return [...p1Questions, p2Question, ...p3Questions];
 }
 
 export default function MockTest({ questionBank, onSaveResult }) {
   // Test Configuration State
   const [testMode, setTestMode] = useState('part1');
+  const [selectedTopic, setSelectedTopic] = useState('All');
   const [isBlindMode, setIsBlindMode] = useState(true);
   const [testState, setTestState] = useState('ready');
 
@@ -297,7 +227,8 @@ export default function MockTest({ questionBank, onSaveResult }) {
   const startExam = () => {
     stopAllAudioAndTimers();
 
-    const items = generateExamItems(questionBank, testMode);
+    const items = generateExamItems(questionBank, testMode, selectedTopic);
+    if (items.length === 0) return;
     setExamItems(items);
     setResponses([]);
     setCurrentIndex(0);
@@ -308,9 +239,7 @@ export default function MockTest({ questionBank, onSaveResult }) {
     setRemainingTime(firstItem.recommendedTime);
     setTestState('testing');
 
-    const introText = testMode === 'part1' 
-      ? `Good day. In this Part 1 mock test, I will ask you four questions. Let's begin. ${firstItem.question}`
-      : `Good morning. Welcome to the IELTS Speaking test. Let's start with Part 1. ${firstItem.question}`;
+    const introText = `Good day. Welcome to your IFA Speaking mock test. Let's begin with ${firstItem.topic}. ${firstItem.question}`;
 
     setTimeout(() => {
       speakExaminer(introText, () => {
@@ -507,16 +436,44 @@ export default function MockTest({ questionBank, onSaveResult }) {
   // Screen 1: Test Setup & Rules
   // -------------------------------------------------------------
   if (testState === 'ready') {
+    const availableTopics = ['All', ...Array.from(new Set(questionBank.map(q => q.topic)))];
+    const poolCount = selectedTopic === 'All'
+      ? questionBank.length
+      : questionBank.filter(q => q.topic === selectedTopic).length;
+
     return (
       <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-400">
         <div className="text-center space-y-3">
           <div className="w-16 h-16 bg-gradient-to-tr from-emerald-600 to-teal-500 text-white rounded-3xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-200">
             <Trophy size={32} />
           </div>
-          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">IELTS Speaking Mock Test</h2>
+          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">IFA Speaking Mock Test</h2>
           <p className="text-slate-600 max-w-lg mx-auto text-sm leading-relaxed">
-            Mô phỏng kỳ thi Speaking tiêu chuẩn với giám khảo AI chấm điểm trực tiếp theo 4 tiêu chí chính thức (FC, LR, GRA, PR).
+            100% câu hỏi lấy từ bộ đề ôn tập cuối khóa IFA của bạn (<strong>{questionBank.length} câu</strong> thuộc {availableTopics.length - 1} chủ đề), chấm điểm theo 4 tiêu chí IELTS (FC, LR, GRA, PR).
           </p>
+        </div>
+
+        {/* Topic Filter */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+            <span>Chọn chủ đề thi thử:</span>
+            <span className="text-emerald-700">{poolCount} câu trong chủ đề này</span>
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {availableTopics.map(topic => (
+              <button
+                key={topic}
+                onClick={() => setSelectedTopic(topic)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                  selectedTopic === topic
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {topic === 'All' ? `Tất cả (${questionBank.length} câu)` : topic}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Mode Selector */}
@@ -535,9 +492,9 @@ export default function MockTest({ questionBank, onSaveResult }) {
               </span>
               <Clock size={18} className="text-emerald-600" />
             </div>
-            <h3 className="text-lg font-bold text-slate-800">Part 1 Speed Drill</h3>
+            <h3 className="text-lg font-bold text-slate-800">Thi Nhanh (Tối đa 4 câu)</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              4 câu hỏi ngẫu nhiên về bản thân, công việc, sở thích. Thời gian ~3 phút.
+              Chọn ngẫu nhiên tối đa 4 câu từ bộ đề IFA để luyện phản xạ nhanh (~3 phút).
             </p>
           </div>
 
@@ -551,13 +508,13 @@ export default function MockTest({ questionBank, onSaveResult }) {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">
-                Đúng Chuẩn Phòng Thi
+                Thi Trọn Bộ IFA
               </span>
               <Layers size={18} className="text-indigo-600" />
             </div>
-            <h3 className="text-lg font-bold text-slate-800">Full Exam Simulation</h3>
+            <h3 className="text-lg font-bold text-slate-800">Toàn Bộ Câu Đã Chọn ({poolCount} câu)</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Trọn bộ Part 1 + Part 2 (Cue Card 1 phút chuẩn bị) + Part 3 (Thảo luận sâu).
+              Thi lần lượt toàn bộ {poolCount} câu trong {selectedTopic === 'All' ? 'cả 13 chủ đề IFA' : `chủ đề ${selectedTopic}`}.
             </p>
           </div>
         </div>

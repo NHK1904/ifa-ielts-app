@@ -223,8 +223,17 @@ export default function App() {
         return <StudyList progress={progress} setProgress={setProgress} />;
       case 'aiexam': 
         return <AIOralExam setProgress={setProgress} />;
-      case 'mocktest': 
-        return <MockTest questionBank={QUESTION_BANK} onSaveResult={() => setProgress(getStudyProgress())} />;
+      case 'mocktest': {
+        let savedCustom = {};
+        try {
+          savedCustom = JSON.parse(localStorage.getItem('ifa-custom-answers') || '{}');
+        } catch { /* ignore */ }
+        const ifaMockBank = IFA_QUESTIONS.map(q => ({
+          ...q,
+          sample: savedCustom[q.id] || q.studentSample || q.suggestedSample
+        }));
+        return <MockTest questionBank={ifaMockBank} onSaveResult={() => setProgress(getStudyProgress())} />;
+      }
       case 'answercomp': 
         return <AnswerComparison progress={progress} setProgress={setProgress} />;
       case 'progress': 
