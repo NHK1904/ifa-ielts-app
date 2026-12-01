@@ -22,20 +22,42 @@ import {
 import { evaluateMockTest } from '../services/aiService';
 import { AudioRecorder } from '../services/audioRecorder';
 
-// Helper to assemble exam items strictly from the imported IFA question bank
-function generateExamItems(questionBank, testMode, selectedTopic = 'All') {
+const MOCK_ASKED_STORAGE_KEY = 'ifa-mock-asked-ids';
+
+function getStoredAskedIds() {
+  try {
+    const raw = localStorage.getItem(MOCK_ASKED_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// Helper to assemble exam items strictly from the imported IFA question bank without repeating
+function generateExamItems(questionBank, testMode, selectedTopic = 'All', askedIds = []) {
   const pool = selectedTopic === 'All'
     ? questionBank
     : questionBank.filter(q => q.topic === selectedTopic);
 
   if (testMode === 'part1') {
-    const count = Math.min(4, pool.length);
-    const shuffled = [...pool].sort(() => 0.5 - Math.random()).slice(0, count);
-    return shuffled.map((q, idx) => ({
+    const unasked = pool.filter(q => !askedIds.includes(q.id));
+    const sourcePool = unasked.length > 0 ? unasked : pool;
+    const count = Math.min(10, sourcePool.length);
+    const picked = shuffleArray(sourcePool).slice(0, count);
+    return picked.map((q, idx) => ({
       ...q,
       part: 1,
       recommendedTime: 35,
-      title: `IFA Question ${idx + 1} (${q.topic})`
+      title: `IFA Question ${idx + 1}/${picked.length} (${q.topic})`
     }));
   }
 
@@ -52,6 +74,7 @@ export default function MockTest({ questionBank, onSaveResult }) {
   // Test Configuration State
   const [testMode, setTestMode] = useState('part1');
   const [selectedTopic, setSelectedTopic] = useState('All');
+  const [askedIds, setAskedIds] = useState(() => getStoredAskedIds());
   const [isBlindMode, setIsBlindMode] = useState(true);
   const [testState, setTestState] = useState('ready');
 
@@ -223,11 +246,28 @@ export default function MockTest({ questionBank, onSaveResult }) {
     }, 1000);
   };
 
+  const resetAskedCycle = () => {
+    setAskedIds([]);
+    localStorage.setItem(MOCK_ASKED_STORAGE_KEY, JSON.stringify([]));
+  };
+
   // Start Exam
-  const startExam = () => {
+  const startExam = (overrideAskedIds = null) => {
     stopAllAudioAndTimers();
 
-    const items = generateExamItems(questionBank, testMode, selectedTopic);
+    const activeAskedIds = Array.isArray(overrideAskedIds) ? overrideAskedIds : askedIds;
+    const pool = selectedTopic === 'All'
+      ? questionBank
+      : questionBank.filter(q => q.topic === selectedTopic);
+
+    // If all questions in pool have already been asked in this cycle, reset cycle automatically
+    let effectiveAskedIds = activeAskedIds;
+    if (testMode === 'part1' && pool.every(q => activeAskedIds.includes(q.id))) {
+      effectiveAskedIds = [];
+      resetAskedCycle();
+    }
+
+    const items = generateExamItems(questionBank, testMode, selectedTopic, effectiveAskedIds);
     if (items.length === 0) return;
     setExamItems(items);
     setResponses([]);
@@ -315,6 +355,12 @@ export default function MockTest({ questionBank, onSaveResult }) {
   // Finish Test & Trigger Comprehensive Gemini Evaluation
   const finishTestAndEvaluate = async (finalResponses) => {
     stopAllAudioAndTimers();
+
+    // Mark all questions in this completed round as asked so they won't repeat
+    const completedIds = finalResponses.map(r => r.questionId).filter(Boolean);
+    const updatedAskedIds = Array.from(new Set([...askedIds, ...completedIds]));
+    setAskedIds(updatedAskedIds);
+    localStorage.setItem(MOCK_ASKED_STORAGE_KEY, JSON.stringify(updatedAskedIds));
 
     const evaluationPayload = finalResponses.map(r => ({
       question: r.question,
@@ -437,9 +483,13 @@ export default function MockTest({ questionBank, onSaveResult }) {
   // -------------------------------------------------------------
   if (testState === 'ready') {
     const availableTopics = ['All', ...Array.from(new Set(questionBank.map(q => q.topic)))];
-    const poolCount = selectedTopic === 'All'
-      ? questionBank.length
-      : questionBank.filter(q => q.topic === selectedTopic).length;
+    const currentPool = selectedTopic === 'All'
+      ? questionBank
+      : questionBank.filter(q => q.topic === selectedTopic);
+    const poolCount = currentPool.length;
+    const unaskedPoolCount = currentPool.filter(q => !askedIds.includes(q.id)).length;
+    const nextRoundCount = unaskedPoolCount > 0 ? Math.min(10, unaskedPoolCount) : Math.min(10, poolCount);
+    const completedInPool = poolCount - unaskedPoolCount;
 
     return (
       <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-400">
@@ -457,7 +507,19 @@ export default function MockTest({ questionBank, onSaveResult }) {
         <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold text-slate-600">
             <span>Chọn chủ đề thi thử:</span>
-            <span className="text-emerald-700">{poolCount} câu trong chủ đề này</span>
+            <div className="flex items-center gap-3">
+              <span className="text-emerald-700">
+                Đã thi {completedInPool}/{poolCount} câu (Còn {unaskedPoolCount} câu)
+              </span>
+              {completedInPool > 0 && (
+                <button
+                  onClick={resetAskedCycle}
+                  className="text-indigo-600 hover:underline font-semibold"
+                >
+                  Làm mới vòng
+                </button>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {availableTopics.map(topic => (
@@ -488,13 +550,17 @@ export default function MockTest({ questionBank, onSaveResult }) {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-                Luyện Phản Xạ
+                Không Lặp Lại
               </span>
               <Clock size={18} className="text-emerald-600" />
             </div>
-            <h3 className="text-lg font-bold text-slate-800">Thi Nhanh (Tối đa 4 câu)</h3>
+            <h3 className="text-lg font-bold text-slate-800">
+              Thi Theo Lượt ({nextRoundCount} câu)
+            </h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Chọn ngẫu nhiên tối đa 4 câu từ bộ đề IFA để luyện phản xạ nhanh (~3 phút).
+              {unaskedPoolCount > 0
+                ? `Bốc ngẫu nhiên ${nextRoundCount} câu chưa từng hỏi (còn ${unaskedPoolCount}/${poolCount} câu). Đủ 47 câu qua 5 lượt (10-10-10-10-7).`
+                : `Bạn đã hoàn thành đủ ${poolCount}/${poolCount} câu! Bấm bắt đầu để chạy vòng mới 10 câu.`}
             </p>
           </div>
 
@@ -993,20 +1059,51 @@ export default function MockTest({ questionBank, onSaveResult }) {
       </div>
 
       {/* Navigation Buttons */}
-      <div className="flex flex-col sm:flex-row gap-4 pt-4">
-        <button 
-          onClick={() => setTestState('ready')}
-          className="flex-1 py-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl flex items-center justify-center gap-2 transition-colors"
-        >
-          <RotateCcw size={18} /> Thi một bài khác
-        </button>
-        <button 
-          onClick={() => window.location.reload()}
-          className="flex-1 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 transition-colors"
-        >
-          Hoàn tất & Về trang chủ
-        </button>
-      </div>
+      {(() => {
+        const currentPool = selectedTopic === 'All'
+          ? questionBank
+          : questionBank.filter(q => q.topic === selectedTopic);
+        const remainingCount = currentPool.filter(q => !askedIds.includes(q.id)).length;
+        const nextBatchCount = Math.min(10, remainingCount);
+
+        return (
+          <div className="space-y-3 pt-4">
+            {remainingCount === 0 && (
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-center text-sm font-bold text-emerald-800">
+                🎉 Chúc mừng! Bạn đã hoàn thành đủ {currentPool.length}/{currentPool.length} câu hỏi mà không bị lặp câu nào!
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-4">
+              <button 
+                onClick={() => setTestState('ready')}
+                className="flex-1 py-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              >
+                <RotateCcw size={18} /> Chọn chủ đề / Cài đặt
+              </button>
+
+              {remainingCount > 0 ? (
+                <button 
+                  onClick={() => startExam(askedIds)}
+                  className="flex-[1.5] py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-lg shadow-emerald-100 flex items-center justify-center gap-2 transition-colors"
+                >
+                  Tiếp tục kiểm tra tiếp ({nextBatchCount} câu — còn {remainingCount} câu) <ChevronRight size={18} />
+                </button>
+              ) : (
+                <button 
+                  onClick={() => {
+                    resetAskedCycle();
+                    startExam([]);
+                  }}
+                  className="flex-[1.5] py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 transition-colors"
+                >
+                  Bắt đầu vòng mới (10/{currentPool.length} câu) <ChevronRight size={18} />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
