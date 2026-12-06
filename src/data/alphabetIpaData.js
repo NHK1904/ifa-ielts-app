@@ -114,3 +114,4 @@ export const SPELLING_NAMES_BANK = [
   { id: 'n19', name: 'Schwartz', category: 'Surname', hint: 'Có S-C-H và Z ở cuối' },
   { id: 'n20', name: 'Jasmine', category: 'First Name', hint: 'Bắt đầu bằng J (dễ nhầm G)' }
 ];
+
