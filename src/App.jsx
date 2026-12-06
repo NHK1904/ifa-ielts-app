@@ -19,7 +19,8 @@ import {
   Zap, 
   Star,
   BarChart3,
-  GraduationCap
+  GraduationCap,
+  Headphones
 } from 'lucide-react';
 import MockTest from './components/MockTest';
 import { evaluateSingleAnswer } from './services/aiService';
@@ -28,6 +29,7 @@ import VocabFlashcards from './components/VocabFlashcards';
 import GrammarArena from './components/GrammarArena';
 import ShadowingStudio from './components/ShadowingStudio';
 import ReadinessDashboard from './components/ReadinessDashboard';
+import AlphabetPronunciationLab from './components/AlphabetPronunciationLab';
 import { IFA_QUESTIONS } from './data/ifaSpeakingData';
 
 // --- Sample Question Bank ---
@@ -208,6 +210,8 @@ export default function App() {
         return <VocabFlashcards />;
       case 'grammar-arena':
         return <GrammarArena />;
+      case 'alphabet-ipa':
+        return <AlphabetPronunciationLab />;
       case 'shadowing':
         return (
           <ShadowingStudio
@@ -285,6 +289,12 @@ export default function App() {
               <Zap size={15} /> Đấu Trường Game
             </button>
             <button 
+              onClick={() => setActiveTab('alphabet-ipa')} 
+              className={`px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 ${activeTab === 'alphabet-ipa' ? 'bg-cyan-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'}`}
+            >
+              <Headphones size={15} /> Phát Âm & Nghe
+            </button>
+            <button 
               onClick={() => setActiveTab('shadowing')} 
               className={`px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 ${activeTab === 'shadowing' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'}`}
             >
@@ -329,6 +339,10 @@ export default function App() {
           <Zap size={18} />
           <span className="text-[10px]">Game</span>
         </button>
+        <button onClick={() => setActiveTab('alphabet-ipa')} className={`flex flex-col items-center gap-1 px-2 py-1 rounded-lg ${activeTab === 'alphabet-ipa' ? 'text-cyan-600 font-bold' : 'text-slate-400'}`}>
+          <Headphones size={18} />
+          <span className="text-[10px]">Phát Âm</span>
+        </button>
         <button onClick={() => setActiveTab('shadowing')} className={`flex flex-col items-center gap-1 px-2 py-1 rounded-lg ${activeTab === 'shadowing' ? 'text-blue-600 font-bold' : 'text-slate-400'}`}>
           <Volume2 size={18} />
           <span className="text-[10px]">Luyện Nói</span>
@@ -349,6 +363,7 @@ function Home({ onNavigate }) {
     { id: 'ifa-speaking', title: 'Đề Cương Speaking Cuối Khóa IFA', desc: `Toàn bộ các chủ đề thi IFA dành cho người đi làm. Quản lý và hoàn thiện ${pendingCount} câu hỏi còn thiếu với câu mẫu chuẩn Lesson 1-11.`, icon: <Mic />, color: 'bg-indigo-100 text-indigo-700', badge: 'Trọng tâm' },
     { id: 'vocab-srs', title: 'Hệ Thống Flashcard SRS (Lesson 1 – 11)', desc: '120+ Collocations và phiên âm IPA theo thuật toán Leitner 5 hộp ghi nhớ khoa học.', icon: <BookOpen />, color: 'bg-emerald-100 text-emerald-700', badge: 'Kho Từ Vựng' },
     { id: 'grammar-arena', title: 'Đấu Trường Ngữ Pháp & Collocations', desc: 'Mini-game đấu trí các thì 10 giây (Tense Master) & trò chơi ghép cặp từ cố định.', icon: <Zap />, color: 'bg-purple-100 text-purple-700', badge: 'Game Mini' },
+    { id: 'alphabet-ipa', title: 'Phát Âm IPA & Nghe Chữ Cái / Tên', desc: 'Bảng 44 âm IPA, bảng chữ cái A-Z và game nghe đánh vần tên riêng, viết lại từ vựng.', icon: <Headphones />, color: 'bg-cyan-100 text-cyan-700', badge: 'Nghe & Phát Âm' },
     { id: 'shadowing', title: 'Phòng Luyện Phản Xạ Shadowing', desc: 'Luyện nói câu trả lời mẫu với 3 cấp độ (hiện chữ, ẩn từ khóa, thi thử ẩn toàn bộ) và đếm ngược 30 giây.', icon: <Volume2 />, color: 'bg-blue-100 text-blue-700', badge: 'Thực chiến' },
     { id: 'readiness', title: 'Báo Cáo Sẵn Sàng Thi IFA', desc: 'Chỉ số % sẵn sàng đi thi, chuỗi ngày học liên tục và mức độ hoàn thiện 13 chủ đề.', icon: <BarChart3 />, color: 'bg-slate-100 text-slate-800', badge: 'Dashboard' },
     { id: 'mocktest', title: 'IELTS Speaking Mock Test', desc: 'Thi thử áp lực thời gian với giám khảo AI chấm theo 4 tiêu chí chuẩn quốc tế.', icon: <Trophy />, color: 'bg-rose-100 text-rose-700', badge: 'Mô Phỏng Thi' },
