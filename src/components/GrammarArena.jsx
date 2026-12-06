@@ -7,14 +7,25 @@ import {
   CheckCircle, 
   AlertCircle, 
   Sparkles, 
-  Play, 
   Flame,
-  Award
+  Award,
+  Volume2,
+  HelpCircle,
+  Keyboard
 } from 'lucide-react';
-import { GRAMMAR_ARENA_QUESTIONS, COLLOCATION_PAIRS } from '../data/lessonsData';
+import { GRAMMAR_ARENA_QUESTIONS, COLLOCATION_PAIRS, VOCABULARY_DATABASE } from '../data/lessonsData';
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 export default function GrammarArena() {
-  const [activeGame, setActiveGame] = useState('tense-duel'); // 'tense-duel' or 'collocation-match'
+  const [activeGame, setActiveGame] = useState('tense-duel'); // 'tense-duel' | 'collocation-match' | 'writing-recall'
 
   // --- TENSE DUEL STATE ---
   const [qIndex, setQIndex] = useState(0);
@@ -27,12 +38,11 @@ export default function GrammarArena() {
 
   const currentQ = GRAMMAR_ARENA_QUESTIONS[qIndex] || GRAMMAR_ARENA_QUESTIONS[0];
 
-  // Timer effect for Tense Duel
   useEffect(() => {
     if (activeGame !== 'tense-duel' || isAnswered || isGameOver) return;
 
     if (timeLeft <= 0) {
-      handleOptionSelect(null, true); // Timed out
+      handleOptionSelect(null);
       return;
     }
 
@@ -43,7 +53,7 @@ export default function GrammarArena() {
     return () => clearInterval(timer);
   }, [timeLeft, isAnswered, isGameOver, activeGame]);
 
-  const handleOptionSelect = (option, timedOut = false) => {
+  const handleOptionSelect = (option) => {
     if (isAnswered) return;
     setSelectedOption(option);
     setIsAnswered(true);
@@ -79,7 +89,9 @@ export default function GrammarArena() {
     setIsGameOver(false);
   };
 
-  // --- COLLOCATION MATCHER STATE ---
+  // --- COLLOCATION MATCHER STATE (Non-repeating across all 44 pairs / 8 topics) ---
+  const [collocTopic, setCollocTopic] = useState('Mix');
+  const [usedPairIds, setUsedPairIds] = useState([]);
   const [verbs, setVerbs] = useState([]);
   const [nouns, setNouns] = useState([]);
   const [selectedVerb, setSelectedVerb] = useState(null);
@@ -87,24 +99,48 @@ export default function GrammarArena() {
   const [matchError, setMatchError] = useState(null);
   const [matchScore, setMatchScore] = useState(0);
 
-  // Initialize Collocation Matcher
-  const initCollocationGame = () => {
-    const shuffledPairs = [...COLLOCATION_PAIRS].sort(() => 0.5 - Math.random()).slice(0, 8);
-    const vList = shuffledPairs.map(p => ({ id: p.id, text: p.verb })).sort(() => 0.5 - Math.random());
-    const nList = shuffledPairs.map(p => ({ id: p.id, text: p.noun, meaning: p.meaning })).sort(() => 0.5 - Math.random());
-    setVerbs(vList);
-    setNouns(nList);
+  const collocTopics = ['Mix', ...Array.from(new Set(COLLOCATION_PAIRS.map(p => p.topic)))];
+
+  const initCollocationGame = (topicOverride = collocTopic, resetHistory = false) => {
+    const pool = topicOverride === 'Mix'
+      ? COLLOCATION_PAIRS
+      : COLLOCATION_PAIRS.filter(p => p.topic === topicOverride);
+
+    const currentUsed = resetHistory ? [] : usedPairIds;
+    const unused = pool.filter(p => !currentUsed.includes(p.id));
+
+    // If fewer than 4 unused remain, reset cycle for fresh mix
+    const source = unused.length >= 4 ? unused : pool;
+    const roundSize = Math.min(8, source.length);
+    const chosen = shuffleArray(source).slice(0, roundSize);
+
+    const nextUsed = unused.length >= 4
+      ? [...currentUsed, ...chosen.map(c => c.id)]
+      : chosen.map(c => c.id);
+
+    setUsedPairIds(nextUsed);
+    setVerbs(shuffleArray(chosen.map(p => ({ id: p.id, text: p.verb, topic: p.topic }))));
+    setNouns(shuffleArray(chosen.map(p => ({ id: p.id, text: p.noun, meaning: p.meaning, topic: p.topic }))));
     setSelectedVerb(null);
     setMatchedIds([]);
     setMatchError(null);
-    setMatchScore(0);
   };
 
   useEffect(() => {
-    if (activeGame === 'collocation-match') {
-      initCollocationGame();
+    if (activeGame === 'collocation-match' && verbs.length === 0) {
+      initCollocationGame('Mix', true);
     }
   }, [activeGame]);
+
+  const speakPhrase = (text) => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-GB';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    }
+  };
 
   const handleVerbClick = (verbObj) => {
     if (matchedIds.includes(verbObj.id)) return;
@@ -116,40 +152,117 @@ export default function GrammarArena() {
     if (matchedIds.includes(nounObj.id) || !selectedVerb) return;
 
     if (selectedVerb.id === nounObj.id) {
-      // Match!
       setMatchedIds(prev => [...prev, nounObj.id]);
       setMatchScore(prev => prev + 15);
+      speakPhrase(`${selectedVerb.text} ${nounObj.text}`);
       setSelectedVerb(null);
       setMatchError(null);
     } else {
-      // Wrong match
-      setMatchError("Chưa chính xác! Thử lại xem nào.");
+      setMatchError("Chưa khớp nghĩa! Hãy thử ghép lại.");
       setTimeout(() => setMatchError(null), 1500);
     }
+  };
+
+  // --- WRITING & SPELLING RECALL GAME STATE ---
+  const [writeLessonFilter, setWriteLessonFilter] = useState('All');
+  const [writeDeck, setWriteDeck] = useState(() => shuffleArray(VOCABULARY_DATABASE));
+  const [writeIndex, setWriteIndex] = useState(0);
+  const [writeInput, setWriteInput] = useState('');
+  const [writeFeedback, setWriteFeedback] = useState(null);
+  const [writeScore, setWriteScore] = useState(0);
+  const [writeStreak, setWriteStreak] = useState(0);
+  const [showLetterHint, setShowLetterHint] = useState(false);
+
+  const currentWriteCard = writeDeck[writeIndex] || VOCABULARY_DATABASE[0];
+
+  const resetWriteDeck = (lessonVal) => {
+    setWriteLessonFilter(lessonVal);
+    const pool = lessonVal === 'All'
+      ? VOCABULARY_DATABASE
+      : VOCABULARY_DATABASE.filter(v => v.lesson === Number(lessonVal));
+    setWriteDeck(shuffleArray(pool));
+    setWriteIndex(0);
+    setWriteInput('');
+    setWriteFeedback(null);
+    setShowLetterHint(false);
+  };
+
+  const getMaskedExample = (card) => {
+    if (!card?.example) return '';
+    // Mask the clean term or its root inside example sentence
+    const cleanTerm = card.term.split('><')[0].trim();
+    const regex = new RegExp(cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    if (regex.test(card.example)) {
+      return card.example.replace(regex, '__________');
+    }
+    return card.example;
+  };
+
+  const getWordPatternHint = (term) => {
+    return term
+      .split(' ')
+      .map(w => (w.length <= 2 ? w : `${w[0]}${'_'.repeat(w.length - 1)}`))
+      .join(' ');
+  };
+
+  const checkWritingRecall = (e) => {
+    e.preventDefault();
+    if (!writeInput.trim() || writeFeedback) return;
+
+    const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+    const targetOptions = currentWriteCard.term.split('><').map(t => normalize(t));
+    const userVal = normalize(writeInput);
+    const isCorrect = targetOptions.includes(userVal) || userVal === normalize(currentWriteCard.term);
+
+    setWriteFeedback({
+      isCorrect,
+      target: currentWriteCard.term,
+      userVal: writeInput.trim()
+    });
+
+    if (isCorrect) {
+      setWriteScore(s => s + 15);
+      setWriteStreak(st => st + 1);
+      speakPhrase(currentWriteCard.term.split('><')[0].trim());
+    } else {
+      setWriteStreak(0);
+    }
+  };
+
+  const nextWriteCard = () => {
+    if (writeIndex + 1 >= writeDeck.length) {
+      setWriteDeck(shuffleArray(writeDeck));
+      setWriteIndex(0);
+    } else {
+      setWriteIndex(prev => prev + 1);
+    }
+    setWriteInput('');
+    setWriteFeedback(null);
+    setShowLetterHint(false);
   };
 
   return (
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-purple-700 via-indigo-700 to-pink-700 rounded-2xl p-6 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur text-xs font-semibold uppercase tracking-wider mb-2">
               <Zap className="w-4 h-4 text-yellow-300" />
-              Đấu Trường Ngữ Pháp & Collocations
+              Đấu Trường Ngữ Pháp, Collocations & Nhớ Mặt Chữ Writing
             </div>
             <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Grammar & Collocation Arcade
+              Grammar, Collocation & Writing Arcade
             </h2>
             <p className="text-purple-100 text-sm mt-1 max-w-xl">
-              Rèn luyện phản xạ thì ngữ pháp và cụm từ cố định trong 10 giây. Tự tin làm chủ tiêu chí Grammatical Range & Lexical Resource.
+              Trộn ngẫu nhiên 44 cặp Collocations đủ 11 bài không lặp lại, thi chia thì 10s và gõ từ vựng theo ngữ cảnh để viết Writing chuẩn xác.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-white/10 backdrop-blur p-2 rounded-xl">
+          <div className="flex flex-wrap items-center gap-2 bg-white/10 backdrop-blur p-2 rounded-xl self-start lg:self-auto">
             <button
               onClick={() => setActiveGame('tense-duel')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
                 activeGame === 'tense-duel'
                   ? 'bg-white text-purple-900 shadow-md'
                   : 'text-purple-100 hover:text-white'
@@ -159,22 +272,33 @@ export default function GrammarArena() {
             </button>
             <button
               onClick={() => setActiveGame('collocation-match')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
                 activeGame === 'collocation-match'
                   ? 'bg-white text-purple-900 shadow-md'
                   : 'text-purple-100 hover:text-white'
               }`}
             >
-              🧩 Ghép Cặp Collocation
+              🧩 Ghép Cặp (44 Cặp)
+            </button>
+            <button
+              onClick={() => setActiveGame('writing-recall')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                activeGame === 'writing-recall'
+                  ? 'bg-white text-purple-900 shadow-md'
+                  : 'text-purple-100 hover:text-white'
+              }`}
+            >
+              ✍️ Gõ Từ Writing
             </button>
           </div>
         </div>
       </div>
 
+      {/* ============================================================ */}
       {/* GAME 1: TENSE DUEL */}
+      {/* ============================================================ */}
       {activeGame === 'tense-duel' && (
         <div className="max-w-2xl mx-auto space-y-4">
-          {/* Game Stats Bar */}
           <div className="bg-white rounded-xl p-4 border border-slate-200 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1 text-sm font-bold text-purple-700 bg-purple-50 px-3 py-1 rounded-lg">
@@ -197,7 +321,6 @@ export default function GrammarArena() {
             </div>
           </div>
 
-          {/* Game Body */}
           {!isGameOver ? (
             <div className="bg-white rounded-2xl border-2 border-slate-200 p-6 md:p-8 shadow-md space-y-6">
               <div className="flex items-center justify-between text-xs">
@@ -211,12 +334,10 @@ export default function GrammarArena() {
                 )}
               </div>
 
-              {/* Prompt sentence */}
               <div className="text-lg md:text-xl font-bold text-slate-800 leading-relaxed text-center py-4 bg-slate-50 rounded-xl px-4 border border-slate-200">
                 "{currentQ.prompt}"
               </div>
 
-              {/* Options Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {currentQ.options.map((opt, oIdx) => {
                   let btnStyle = "border-slate-200 hover:border-purple-400 hover:bg-purple-50 text-slate-800";
@@ -249,7 +370,6 @@ export default function GrammarArena() {
                 })}
               </div>
 
-              {/* Explanation & Next Button */}
               {isAnswered && (
                 <div className="pt-4 border-t border-slate-100 space-y-4 animate-fadeIn">
                   <div className="p-3.5 bg-blue-50 text-blue-900 rounded-xl text-xs space-y-1 border border-blue-200">
@@ -268,16 +388,11 @@ export default function GrammarArena() {
               )}
             </div>
           ) : (
-            /* Game Over Screen */
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4 shadow-lg">
               <Trophy className="w-16 h-16 text-yellow-500 mx-auto" />
               <h3 className="text-2xl font-black text-slate-900">Hoàn Thành Thử Thách!</h3>
-              <p className="text-sm text-slate-600">
-                Bạn đã trả lời hết các câu hỏi ngữ pháp với tổng điểm:
-              </p>
-              <div className="text-4xl font-black text-purple-700 font-mono">
-                {score} Điểm
-              </div>
+              <p className="text-sm text-slate-600">Tổng điểm đạt được:</p>
+              <div className="text-4xl font-black text-purple-700 font-mono">{score} Điểm</div>
               <button
                 onClick={restartTenseDuel}
                 className="mt-4 px-6 py-2.5 rounded-xl bg-purple-600 text-white font-bold text-sm hover:bg-purple-700 shadow-md inline-flex items-center gap-2"
@@ -289,26 +404,50 @@ export default function GrammarArena() {
         </div>
       )}
 
-      {/* GAME 2: COLLOCATION MATCHER */}
+      {/* ============================================================ */}
+      {/* GAME 2: COLLOCATION MATCHER (MIXED 11 LESSONS, NON-REPEATING) */}
+      {/* ============================================================ */}
       {activeGame === 'collocation-match' && (
-        <div className="max-w-2xl mx-auto space-y-4">
-          <div className="bg-white rounded-xl p-4 border border-slate-200 flex items-center justify-between shadow-sm">
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
-              <Award className="w-4 h-4" /> Điểm ghép: {matchScore}
+        <div className="max-w-3xl mx-auto space-y-4">
+          {/* Topic Selector */}
+          <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
+                <Award className="w-4 h-4" /> Điểm ghép: {matchScore}
+              </div>
+              <div className="text-xs text-slate-500 font-semibold">
+                Đã ghép ván này: {matchedIds.length} / {verbs.length} cặp • Kho: {COLLOCATION_PAIRS.length} cặp
+              </div>
+              <button
+                onClick={() => initCollocationGame(collocTopic, false)}
+                className="px-3 py-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg text-xs font-bold flex items-center gap-1 border border-indigo-200"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Trộn bộ mới (không lặp)
+              </button>
             </div>
-            <div className="text-xs text-slate-500 font-semibold">
-              Đã ghép: {matchedIds.length} / {verbs.length} cặp
+
+            <div className="flex flex-wrap gap-1.5">
+              {collocTopics.map(topic => (
+                <button
+                  key={topic}
+                  onClick={() => {
+                    setCollocTopic(topic);
+                    initCollocationGame(topic, true);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                    collocTopic === topic
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {topic === 'Mix' ? '🔀 Trộn tất cả chủ đề (L1–11)' : topic}
+                </button>
+              ))}
             </div>
-            <button
-              onClick={initCollocationGame}
-              className="p-1.5 text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 text-xs font-semibold flex items-center gap-1"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Đổi bộ thẻ
-            </button>
           </div>
 
           {matchError && (
-            <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-lg text-center border border-rose-200 animate-shake">
+            <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-lg text-center border border-rose-200">
               {matchError}
             </div>
           )}
@@ -316,21 +455,20 @@ export default function GrammarArena() {
           {matchedIds.length === verbs.length && verbs.length > 0 ? (
             <div className="bg-white rounded-2xl p-8 text-center space-y-3 border border-slate-200 shadow-lg">
               <Sparkles className="w-12 h-12 text-yellow-500 mx-auto" />
-              <h3 className="text-xl font-bold text-slate-900">Tuyệt vời! Bạn đã ghép đúng toàn bộ Collocations!</h3>
-              <p className="text-xs text-slate-500">Kỹ năng kết hợp từ vựng tự nhiên của bạn đang tiến bộ rất nhanh.</p>
+              <h3 className="text-xl font-bold text-slate-900">Tuyệt vời! Bạn đã ghép đúng toàn bộ ván này!</h3>
+              <p className="text-xs text-slate-500">Bấm nút bên dưới để trộn 8 cặp mới tinh từ các chủ đề khác (không lặp lại).</p>
               <button
-                onClick={initCollocationGame}
-                className="px-6 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 shadow-sm"
+                onClick={() => initCollocationGame(collocTopic, false)}
+                className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 shadow-sm"
               >
-                Chơi tiếp ván mới
+                Chơi tiếp 8 cặp mới →
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-              {/* Column 1: Verbs */}
               <div className="space-y-2.5">
                 <div className="text-xs font-bold text-slate-400 uppercase tracking-wider text-center pb-1">
-                  Động từ / Cụm từ đầu
+                  Động từ / Cụm đầu
                 </div>
                 {verbs.map((v) => {
                   const isMatched = matchedIds.includes(v.id);
@@ -348,22 +486,23 @@ export default function GrammarArena() {
                       key={v.id}
                       disabled={isMatched}
                       onClick={() => handleVerbClick(v)}
-                      className={`w-full p-3 rounded-xl border-2 text-sm font-semibold transition-all text-center ${style}`}
+                      className={`w-full p-3 rounded-xl border-2 text-sm font-semibold transition-all flex items-center justify-between ${style}`}
                     >
-                      {v.text}
+                      <span>{v.text}</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded ${isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}>
+                        {v.topic}
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Column 2: Nouns */}
               <div className="space-y-2.5">
                 <div className="text-xs font-bold text-slate-400 uppercase tracking-wider text-center pb-1">
-                  Danh từ đi kèm
+                  Danh từ / Cụm sau đi kèm
                 </div>
                 {nouns.map((n) => {
                   const isMatched = matchedIds.includes(n.id);
-
                   let style = "bg-slate-50 border-slate-200 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50";
                   if (isMatched) {
                     style = "bg-emerald-50 border-emerald-300 text-emerald-800 line-through opacity-50";
@@ -388,7 +527,158 @@ export default function GrammarArena() {
           )}
         </div>
       )}
+
+      {/* ============================================================ */}
+      {/* GAME 3: WRITING & SPELLING RECALL (NHỚ MẶT CHỮ CHO WRITING) */}
+      {/* ============================================================ */}
+      {activeGame === 'writing-recall' && currentWriteCard && (
+        <div className="max-w-2xl mx-auto space-y-4">
+          <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold">
+                <span className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-lg">
+                  <Trophy className="w-3.5 h-3.5 inline mr-1" /> {writeScore} điểm
+                </span>
+                <span className="px-3 py-1 bg-amber-50 text-amber-700 rounded-lg">
+                  <Flame className="w-3.5 h-3.5 inline mr-1" /> Chuỗi: {writeStreak}
+                </span>
+              </div>
+              <span className="text-xs text-slate-500 font-semibold">
+                Câu {writeIndex + 1}/{writeDeck.length} • Lesson {currentWriteCard.lesson}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => resetWriteDeck('All')}
+                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                  writeLessonFilter === 'All' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                🔀 Trộn cả 11 bài
+              </button>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 11].map(num => (
+                <button
+                  key={num}
+                  onClick={() => resetWriteDeck(String(num))}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                    writeLessonFilter === String(num) ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  Bài {num}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border-2 border-slate-200 p-6 md:p-8 shadow-md space-y-5">
+            <div className="text-center space-y-2">
+              <span className="inline-block px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold uppercase">
+                Luyện Nhớ Mặt Chữ Cho Writing • {currentWriteCard.partOfSpeech}
+              </span>
+              <div className="text-2xl font-black text-slate-900">
+                "{currentWriteCard.vietnamese}"
+              </div>
+              <div className="text-xs text-slate-600 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
+                Ngữ cảnh: "{getMaskedExample(currentWriteCard)}"
+              </div>
+            </div>
+
+            {showLetterHint && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 text-center font-mono">
+                💡 Gợi ý mặt chữ: <strong>{getWordPatternHint(currentWriteCard.term)}</strong>
+              </div>
+            )}
+
+            <form onSubmit={checkWritingRecall} className="space-y-3">
+              <div className="relative">
+                <Keyboard className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={writeInput}
+                  onChange={(e) => setWriteInput(e.target.value)}
+                  disabled={Boolean(writeFeedback)}
+                  placeholder="Gõ chính xác từ / cụm từ tiếng Anh tương ứng..."
+                  className="w-full pl-10 pr-4 py-3.5 text-base font-semibold border-2 border-slate-300 rounded-xl focus:outline-none focus:border-purple-500"
+                />
+              </div>
+
+              {!writeFeedback && (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowLetterHint(true)}
+                      className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-amber-700 flex items-center gap-1"
+                    >
+                      <HelpCircle className="w-4 h-4" /> Gợi ý chữ đầu
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => speakPhrase(currentWriteCard.term.split('><')[0].trim())}
+                      className="px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 rounded-lg flex items-center gap-1"
+                    >
+                      <Volume2 className="w-4 h-4" /> Nghe phát âm
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm shadow"
+                  >
+                    Kiểm tra mặt chữ
+                  </button>
+                </div>
+              )}
+            </form>
+
+            {writeFeedback && (
+              <div className={`p-4 rounded-2xl border-2 space-y-2.5 ${
+                writeFeedback.isCorrect
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                  : 'bg-rose-50 border-rose-300 text-rose-950'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm flex items-center gap-1.5">
+                    {writeFeedback.isCorrect ? (
+                      <><CheckCircle className="w-5 h-5 text-emerald-600" /> Chính xác tuyệt đối!</>
+                    ) : (
+                      <><AlertCircle className="w-5 h-5 text-rose-600" /> Chưa đúng chính tả!</>
+                    )}
+                  </span>
+                  <button
+                    onClick={() => speakPhrase(currentWriteCard.term.split('><')[0].trim())}
+                    className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-blue-600"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="text-sm">
+                  <strong>Đáp án chuẩn:</strong> <span className="font-black">{currentWriteCard.term}</span>{' '}
+                  <span className="font-mono text-xs text-slate-600">{currentWriteCard.ipa}</span>
+                </div>
+
+                {currentWriteCard.verbForms && (
+                  <div className="text-xs font-bold text-indigo-800">
+                    Chia động từ (V1–V2–V3): {currentWriteCard.verbForms}
+                  </div>
+                )}
+
+                <div className="text-xs italic text-slate-700 bg-white/80 p-2.5 rounded-lg border border-slate-200">
+                  "{currentWriteCard.example}"
+                </div>
+
+                <button
+                  onClick={nextWriteCard}
+                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                >
+                  Từ tiếp theo →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

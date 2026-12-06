@@ -840,17 +840,66 @@ export const GRAMMAR_ARENA_QUESTIONS = [
   }
 ];
 
-// Collocation Pairs for the Matcher mini-game
+// Collocation Pairs across all 11 Lessons for the Matcher mini-game (44 pairs)
 export const COLLOCATION_PAIRS = [
-  { id: "cp-1", verb: "hit", noun: "the gym", meaning: "đi tập thể hình" },
-  { id: "cp-2", verb: "relieve", noun: "stress", meaning: "giải tỏa căng thẳng" },
-  { id: "cp-3", verb: "meet", noun: "a deadline", meaning: "kịp hạn chót nộp bài" },
-  { id: "cp-4", verb: "break", noun: "a bad habit", meaning: "từ bỏ thói quen xấu" },
-  { id: "cp-5", verb: "maintain", noun: "a balanced diet", meaning: "duy trì chế độ ăn cân bằng" },
-  { id: "cp-6", verb: "strike up", noun: "a conversation", meaning: "bắt chuyện với ai đó" },
-  { id: "cp-7", verb: "pursue", noun: "a rewarding career", meaning: "theo đuổi sự nghiệp" },
-  { id: "cp-8", verb: "pass with", noun: "flying colors", meaning: "đạt điểm số xuất sắc" },
-  { id: "cp-9", verb: "make", noun: "a purchase", meaning: "thực hiện mua sắm" },
-  { id: "cp-10", verb: "compare", noun: "online prices", meaning: "so sánh giá trực tuyến" }
+  // Lesson 1 & 2: Shopping
+  { id: "cp-1", lesson: 1, topic: "Shopping", verb: "make", noun: "a purchase", meaning: "thực hiện mua hàng" },
+  { id: "cp-2", lesson: 1, topic: "Shopping", verb: "get a sense of", noun: "satisfaction", meaning: "có cảm giác hài lòng" },
+  { id: "cp-3", lesson: 1, topic: "Shopping", verb: "spend a fortune", noun: "on gadgets", meaning: "tiêu rất nhiều tiền vào đồ công nghệ" },
+  { id: "cp-4", lesson: 2, topic: "Shopping", verb: "relieve", noun: "stress", meaning: "giải tỏa căng thẳng" },
+  { id: "cp-5", lesson: 2, topic: "Shopping", verb: "compare", noun: "online prices", meaning: "so sánh giá trực tuyến" },
+  { id: "cp-6", lesson: 2, topic: "Shopping", verb: "read", noun: "customer reviews", meaning: "đọc đánh giá khách hàng" },
+  { id: "cp-7", lesson: 2, topic: "Shopping", verb: "splash out", noun: "on clothes", meaning: "vung tiền mua quần áo" },
+  { id: "cp-8", lesson: 2, topic: "Shopping", verb: "on a tight", noun: "budget", meaning: "thắt chặt chi tiêu" },
+
+  // Lesson 3: Sports
+  { id: "cp-9", lesson: 3, topic: "Sports", verb: "hit", noun: "the gym", meaning: "đi tập gym" },
+  { id: "cp-10", lesson: 3, topic: "Sports", verb: "keep", noun: "fit", meaning: "giữ dáng, giữ sức khỏe" },
+  { id: "cp-11", lesson: 3, topic: "Sports", verb: "create a lively", noun: "atmosphere", meaning: "tạo bầu không khí sôi động" },
+  { id: "cp-12", lesson: 3, topic: "Sports", verb: "promote", noun: "team spirit", meaning: "thúc đẩy tinh thần đồng đội" },
+  { id: "cp-13", lesson: 3, topic: "Sports", verb: "take up", noun: "a new sport", meaning: "bắt đầu một môn thể thao mới" },
+  { id: "cp-14", lesson: 3, topic: "Sports", verb: "at my own", noun: "pace", meaning: "theo tốc độ của riêng mình" },
+
+  // Lesson 4: Studying
+  { id: "cp-15", lesson: 4, topic: "Studying", verb: "do", noun: "a degree", meaning: "học lấy bằng đại học" },
+  { id: "cp-16", lesson: 4, topic: "Studying", verb: "have a talent", noun: "for languages", meaning: "có năng khiếu ngoại ngữ" },
+  { id: "cp-17", lesson: 4, topic: "Studying", verb: "meet", noun: "deadlines", meaning: "hoàn thành đúng hạn" },
+  { id: "cp-18", lesson: 4, topic: "Studying", verb: "pass with", noun: "flying colors", meaning: "thi đỗ điểm rất cao" },
+  { id: "cp-19", lesson: 4, topic: "Studying", verb: "burn the", noun: "midnight oil", meaning: "thức khuya học/làm bài" },
+  { id: "cp-20", lesson: 4, topic: "Studying", verb: "broaden", noun: "my horizons", meaning: "mở mang tầm mắt" },
+
+  // Lesson 5: Transport
+  { id: "cp-21", lesson: 5, topic: "Transport", verb: "take", noun: "shortcuts", meaning: "đi đường tắt" },
+  { id: "cp-22", lesson: 5, topic: "Transport", verb: "get stuck", noun: "in traffic jams", meaning: "bị kẹt xe" },
+  { id: "cp-23", lesson: 5, topic: "Transport", verb: "beat", noun: "the traffic", meaning: "đi sớm tránh kẹt xe" },
+  { id: "cp-24", lesson: 5, topic: "Transport", verb: "reduce", noun: "exhaust fumes", meaning: "giảm khí thải xe cộ" },
+
+  // Lesson 6: Healthy Lifestyles
+  { id: "cp-25", lesson: 6, topic: "Health", verb: "have regular", noun: "check-ups", meaning: "khám sức khỏe định kỳ" },
+  { id: "cp-26", lesson: 6, topic: "Health", verb: "maintain", noun: "a balanced diet", meaning: "duy trì chế độ ăn cân bằng" },
+  { id: "cp-27", lesson: 6, topic: "Health", verb: "break", noun: "a bad habit", meaning: "từ bỏ thói quen xấu" },
+  { id: "cp-28", lesson: 6, topic: "Health", verb: "build", noun: "endurance", meaning: "xây dựng sức bền" },
+  { id: "cp-29", lesson: 6, topic: "Health", verb: "come down", noun: "with a cold", meaning: "bị cảm lạnh" },
+  { id: "cp-30", lesson: 6, topic: "Health", verb: "cut down", noun: "on sugar", meaning: "cắt giảm đường" },
+
+  // Lesson 7: Friends & Relations
+  { id: "cp-31", lesson: 7, topic: "Relations", verb: "get on well", noun: "with colleagues", meaning: "hòa thuận với đồng nghiệp" },
+  { id: "cp-32", lesson: 7, topic: "Relations", verb: "have a lot", noun: "in common", meaning: "có nhiều điểm chung" },
+  { id: "cp-33", lesson: 7, topic: "Relations", verb: "strike up", noun: "a conversation", meaning: "bắt chuyện với ai đó" },
+  { id: "cp-34", lesson: 7, topic: "Relations", verb: "fall out", noun: "with a friend", meaning: "cãi nhau với bạn" },
+  { id: "cp-35", lesson: 7, topic: "Relations", verb: "see eye", noun: "to eye", meaning: "đồng quan điểm" },
+
+  // Lesson 8: Working & Earnings
+  { id: "cp-36", lesson: 8, topic: "Work", verb: "run", noun: "my own business", meaning: "tự vận hành kinh doanh" },
+  { id: "cp-37", lesson: 8, topic: "Work", verb: "earn", noun: "a good living", meaning: "kiếm thu nhập tốt" },
+  { id: "cp-38", lesson: 8, topic: "Work", verb: "maintain a", noun: "work-life balance", meaning: "cân bằng công việc - cuộc sống" },
+  { id: "cp-39", lesson: 8, topic: "Work", verb: "pursue", noun: "a career in IT", meaning: "theo đuổi sự nghiệp ngành IT" },
+  { id: "cp-40", lesson: 8, topic: "Work", verb: "get", noun: "a promotion", meaning: "được thăng chức" },
+  { id: "cp-41", lesson: 8, topic: "Work", verb: "make", noun: "ends meet", meaning: "kiếm đủ trang trải cuộc sống" },
+
+  // Lesson 9, 10 & 11: Friendship & Leisure
+  { id: "cp-42", lesson: 9, topic: "Leisure", verb: "lend a", noun: "sympathetic ear", meaning: "lắng nghe đầy cảm thông" },
+  { id: "cp-43", lesson: 11, topic: "Leisure", verb: "hang out", noun: "with friends", meaning: "đi chơi tụ tập với bạn bè" },
+  { id: "cp-44", lesson: 11, topic: "Leisure", verb: "recharge", noun: "my batteries", meaning: "nạp lại năng lượng" }
 ];
 
